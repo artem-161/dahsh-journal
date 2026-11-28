@@ -1,6 +1,6 @@
 /* ДАХШ · Журнал преподавателя */
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const KEY = 'dahsh-journal';
 
 /* ================= утилиты ================= */
@@ -104,7 +104,7 @@ function defaultGroups() {
     { id: 'g-izo-bat', name: 'Базовый ИЗО · Батайск', short: 'Базовый ИЗО', full: 'Базовый курс ИЗО / Углублённый курс ИЗО', program: 'izo', place: bat, ages: '11–15 лет', color: '#5b5bd6', schedule: [{ wd: 6, start: '09:00', end: '12:00' }] },
     { id: 'g-nhsh-bat', name: 'НХШ · Батайск', short: 'НХШ', full: 'Начальная художественная школа', program: 'izo', place: bat, ages: '7–10 лет', color: '#16a085', schedule: [{ wd: 6, start: '12:00', end: '15:00' }] },
     { id: 'g-prep-bat', name: 'Подготовительный · Батайск', short: 'Подготовит.', full: 'Подготовительный курс ИЗО', program: 'izo', place: bat, ages: '5–6 лет', color: '#8b5cf6', schedule: [{ wd: 4, start: '17:00', end: '18:30' }] },
-    { id: 'g-sculpt-rnd', name: 'Скульптура · Ростов', short: 'Скульптура Р', full: 'Спецкурс «Основы станковой скульптуры и мелкая пластика»', program: 'sculpt', place: 'Ростов-на-Дону, ул. Горького, 75', ages: '', color: '#e07a2e', schedule: [] },
+    { id: 'g-sculpt-rnd', name: 'Скульптура · Ростов', short: 'Скульптура Р', full: 'Спецкурс «Основы станковой скульптуры и мелкая пластика»', program: 'sculpt', place: 'Ростов-на-Дону, ул. Горького, 75', ages: '', color: '#e07a2e', schedule: [{ wd: 6, start: '15:45', end: '18:45' }] },
   ];
 }
 function defaultHolidays(y) {
@@ -708,7 +708,7 @@ const SHEETS = {
     const d = e.draft;
     const f = (k, l, ph = '', type = 'text') => `<div class="field"><label>${l}</label><input type="${type}" value="${esc(d[k] || '')}" placeholder="${ph}" data-f="${k}" ${type === 'tel' ? 'inputmode="tel"' : ''}></div>`;
     let b = `<div class="fg-title">Ученик</div><div class="form-group">${f('last', 'Фамилия', 'Обязательно')}${f('first', 'Имя', 'Обязательно')}${f('middle', 'Отчество')}${f('birth', 'Дата рожд.', '', 'date')}</div>
-    <div class="fg-title">Учёба</div><div class="form-group">${f('school', 'Школа', '№ школы / гимназии')}${f('grade', 'Класс', 'например, 5 «Б»')}${f('studyYear', 'Год в ДАХШ', '1, 2, 3…')}${f('program', 'Программа', 'НХШ М1, ИЗО М1…')}</div>
+    <div class="fg-title">Учёба</div><div class="form-group">${f('school', 'Школа', '№ школы / гимназии')}${f('grade', 'Класс', 'например, 5 «Б»')}${f('studyYear', 'Год в ДАХШ', '1, 2, 3…')}</div>
     <div class="fg-title">Группы</div><div class="form-group">${activeGroups().map(g => `<button class="check-row ${d.groupIds.includes(g.id) ? 'on' : ''}" data-a="dToggleGroup" data-v="${g.id}"><span class="cbox">${ic('check')}</span><span style="flex:1">${esc(g.name)}</span><span class="dot" style="width:10px;height:10px;border-radius:50%;background:${g.color}"></span></button>`).join('')}</div>`;
     d.parents.forEach((p, i) => {
       b += `<div class="fg-title">Контакт ${i + 1}${i ? ` <button style="float:right;color:var(--bad);font-size:13px;text-transform:none" data-a="dDelParent" data-i="${i}">Удалить</button>` : ''}</div><div class="form-group">
@@ -1190,6 +1190,12 @@ $('#tabbar').innerHTML = `<span class="pill"></span>` + [['today', 'today', 'С�
   .map(([t, i, l]) => `<button class="tab" data-a="tab" data-tab="${t}">${ic(i)}<span>${l}</span></button>`).join('');
 $('#fab').innerHTML = ic('plus');
 ensureYear(ayOf(today()));
+// миграция: расписание Ростова (суббота 15:45–18:45)
+if (!(S.migr || []).includes('rnd-sat')) {
+  const g = G('g-sculpt-rnd');
+  if (g && !(g.schedule || []).length) { g.schedule = [{ wd: 6, start: '15:45', end: '18:45' }]; const f = ayRange(ayOf(today()))[0]; applySchedule(g, today() > f ? today() : f); }
+  S.migr = [...(S.migr || []), 'rnd-sat']; save();
+}
 refresh();
 if (firstRun) { saveNow(); openSheet({ type: 'welcome' }); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
