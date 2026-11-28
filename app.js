@@ -1,6 +1,6 @@
 /* ДАХШ · Журнал преподавателя */
 'use strict';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const KEY = 'dahsh-journal';
 
 /* ================= утилиты ================= */
@@ -124,7 +124,7 @@ if (!S) S = blank();
 let saveT = null;
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 120); }
 let wiping = false;
-function saveNow() { if (wiping) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Не удалось сохранить: ' + e.message); } }
+function saveNow() { if (wiping) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Не удалось сохранить: ' + e.message); } if (typeof schedulePush === 'function') schedulePush(); }
 window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
@@ -533,7 +533,7 @@ function kpi(l, v, sub, p) { return `<div class="kpi glass shine"><small>${l}</s
 
 /* ================= Ещё ================= */
 function vMore() {
-  if (ui.more) return ({ contests: vContests, groups: vGroups, holidays: vHolidays, export: vExport, backup: vBackup, settings: vSettings })[ui.more]();
+  if (ui.more) return ({ contests: vContests, groups: vGroups, holidays: vHolidays, export: vExport, backup: vBackup, settings: vSettings, sync: vSync })[ui.more]();
   const item = (v, icon, color, t, s) => `<button class="li btnish" data-a="more" data-v="${v}"><span class="li-ico" style="background:${color}">${ic(icon)}</span><div class="li-main"><div class="li-t">${t}</div>${s ? `<div class="li-s">${s}</div>` : ''}</div><span class="li-r">${ic('right')}</span></button>`;
   const cs = S.contests.length;
   return `<div class="page-head"><div><div class="eyebrow">ДАХШ ААИ ЮФУ</div><div class="title">Ещё</div></div></div>
@@ -541,6 +541,7 @@ function vMore() {
   ${item('groups', 'layers', 'linear-gradient(140deg,#9b84ff,#5a3ce0)', 'Группы и расписание', `${activeGroups().length} групп`)}
   ${item('holidays', 'sun', 'linear-gradient(140deg,#ff7a8a,#e0435a)', 'Праздники и каникулы', 'Дни без занятий')}</div>
   <div class="list glass" style="margin-top:16px">${item('export', 'table', 'linear-gradient(140deg,#34c98e,#17996a)', 'Экспорт в Excel', 'Посещаемость по группам за год')}
+  ${item('sync', 'undo', 'linear-gradient(140deg,#5ac8fa,#2f7de1)', 'Синхронизация iPhone ↔ iPad', typeof Sync === 'undefined' ? '' : Sync.user ? 'Включена · ' + esc(Sync.user.email || '') : 'Выключена')}
   ${item('backup', 'save', 'linear-gradient(140deg,#64a6ff,#2f7de1)', 'Резервная копия', S.lastBackup ? 'Сохранена ' + fmtNum(S.lastBackup.slice(0, 10)) : 'Ещё не сохранялась')}
   ${item('settings', 'gear', 'linear-gradient(140deg,#a3a3b8,#6c6c86)', 'Настройки', `Учебный год ${ui.year}/${ui.year + 1}`)}</div>
   <p class="small faint" style="text-align:center;margin-top:22px">Журнал преподавателя ДАХШ · версия ${APP_VERSION}<br>Данные хранятся только на этом устройстве</p>`;
@@ -1027,7 +1028,7 @@ const A = {
   importFile() { $('#file').click(); },
   async wipe() {
     if (!await confirmBox({ title: 'Удалить все данные?', text: 'Будут удалены ученики, отметки, задания и конкурсы. Это действие нельзя отменить. Сначала сохраните резервную копию!', ok: 'Удалить всё', danger: true })) return refresh();
-    wiping = true; localStorage.removeItem(KEY); location.reload();
+    wiping = true; localStorage.removeItem(KEY); localStorage.removeItem('dahsh-journal-sync'); location.reload();
   },
   // настройки
   setTeacher(d, el) { S.teacher = el.value.trim(); save(); },
