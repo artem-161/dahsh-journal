@@ -466,3 +466,8 @@ table.rank{width:100%;border-collapse:collapse;font-size:14px}
 .alert .btn{margin-left:auto}
 .ring-txt{font-family:var(--round);font-weight:800}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.cell.X{background:var(--hair);color:var(--ink-2)}
+.mk.on.X{background:var(--ink-2);color:#fff}
+.pop-codes .X b{color:var(--ink-2)}
+.pop-codes .X.on{background:var(--ink-2)}

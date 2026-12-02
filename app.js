@@ -1,6 +1,6 @@
 /* ДАХШ · Журнал преподавателя */
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const KEY = 'dahsh-journal';
 
 /* ================= утилиты ================= */
@@ -86,8 +86,9 @@ const ATT = {
   B: { l: 'Б', t: 'Болел', d: 'Болел · уважительная' },
   U: { l: 'У', t: 'Уважит.', d: 'Уважительная причина' },
   O: { l: 'О', t: 'Опоздал', d: 'Опоздал (присутствовал)', present: true },
+  X: { l: '—', t: 'Не начато', d: 'Обучение не начато (не учитывается)', skip: true },
 };
-const ATT_ORDER = ['P', 'N', 'B', 'U', 'O'];
+const ATT_ORDER = ['P', 'N', 'B', 'U', 'X'];
 const HWS = {
   done: { l: '✓', t: 'Сдал' }, late: { l: '◷', t: 'С опозд.' }, no: { l: '✕', t: 'Не сдал' }, ex: { l: '—', t: 'Освоб.' },
 };
@@ -185,7 +186,8 @@ function stStats(sid, gid, from, to) {
       if (l.date > t) continue;
       r.total++;
       const m = S.att[l.id]?.[sid];
-      if (m?.c) { r.marked++; r[m.c]++; }
+      if (m?.c === 'X') { r.total--; r.X = (r.X || 0) + 1; }
+      else if (m?.c) { r.marked++; r[m.c]++; }
     }
     for (const h of S.hw) {
       if (h.groupId !== g) continue;
@@ -416,7 +418,7 @@ function attGrid(g, studs, from, to) {
     let pr = 0, mk = 0;
     const cells = ls.map(l => {
       const m = S.att[l.id]?.[s.id]; const c = m?.c;
-      if (c) { mk++; if (ATT[c].present) pr++; }
+      if (c && !ATT[c].skip) { mk++; if (ATT[c].present) pr++; }
       return `<td class="c"><button class="cell ${c || 'e'} ${l.date > t ? 'future' : ''} ${m?.n ? 'has-note' : ''}" data-a="cell" data-l="${l.id}" data-s="${s.id}" data-cell="${l.id}|${s.id}">${c ? ATT[c].l : ''}</button></td>`;
     }).join('');
     const v = mk ? pr / mk : null;
@@ -472,6 +474,7 @@ function periodRange() {
   const t = today();
   if (ui.ap === 'month') { const d = P(t); return monthRange([d.getFullYear(), d.getMonth()]); }
   if (ui.ap === '30') return [addD(t, -30), t];
+  if (ui.ap === 'custom') { if (!ui.af) ui.af = monthRange([P(t).getFullYear(), P(t).getMonth()])[0]; if (!ui.at) ui.at = t; return ui.af <= ui.at ? [ui.af, ui.at] : [ui.at, ui.af]; }
   return ayRange(ui.year);
 }
 function vAnalytics() {
@@ -479,7 +482,8 @@ function vAnalytics() {
   const gsel = ui.ag === 'all' ? null : ui.ag;
   let html = `<div class="page-head"><div><div class="eyebrow">Успеваемость и посещаемость</div><div class="title">Анализ</div></div></div>`;
   html += groupChips(ui.ag, 'aGroup', `<button class="chip ${ui.ag === 'all' ? 'on' : ''}" data-a="aGroup" data-v="all">Все группы</button>`);
-  html += `<div class="seg" style="max-width:440px;margin:2px 0 14px">${[['month', 'Этот месяц'], ['30', '30 дней'], ['year', 'Учебный год']].map(([v, l]) => `<button class="${ui.ap === v ? 'on' : ''}" data-a="aPeriod" data-v="${v}">${l}</button>`).join('')}</div>`;
+  html += `<div class="seg" style="max-width:440px;margin:2px 0 14px">${[['month', 'Месяц'], ['30', '30 дней'], ['year', 'Уч. год'], ['custom', 'Период']].map(([v, l]) => `<button class="${ui.ap === v ? 'on' : ''}" data-a="aPeriod" data-v="${v}">${l}</button>`).join('')}</div>`;
+  if (ui.ap === 'custom') html += `<div class="form-group" style="max-width:440px"><div class="field"><label>С</label><input type="date" value="${from}" data-on="aFrom"></div><div class="field"><label>По</label><input type="date" value="${to}" data-on="aTo"></div></div>`;
   const studs = (gsel ? membersOf(gsel) : S.students.filter(s => !s.archived)).slice();
   if (!studs.length) return html + `<div class="card glass">${empty('chart', 'Пока нечего анализировать', 'Добавьте учеников и отметьте посещаемость')}</div>`;
   const rows = studs.map(s => { const r = stStats(s.id, gsel, from, to); r.cs = contestStats(s.id, from, to); r.cat = category(r); return [s, r]; });
@@ -626,13 +630,13 @@ const SHEETS = {
     if (!dead) {
       b += `<div class="seg" style="margin-bottom:12px"><button class="${mode === 'att' ? 'on' : ''}" data-a="lMode" data-v="att">Посещаемость</button><button class="${mode === 'hw' ? 'on' : ''}" data-a="lMode" data-v="hw">Домашние работы</button></div>`;
       if (mode === 'att') {
-        const cnt = { P: 0, N: 0, B: 0, U: 0, O: 0 }; let none = 0; studs.forEach(s => m[s.id]?.c ? cnt[m[s.id].c]++ : none++);
-        b += `<div class="counters">${ATT_ORDER.filter(c => cnt[c]).map(c => `<span class="badge ${c === 'P' || c === 'O' ? 'ok' : c === 'N' ? 'bad' : c === 'B' ? 'warn' : 'info'}">${ATT[c].l} ${ATT[c].t}: ${cnt[c]}</span>`).join('')}${none ? `<span class="badge gray">Не отмечено: ${none}</span>` : ''}</div>`;
+        const cnt = { P: 0, N: 0, B: 0, U: 0, O: 0, X: 0 }; let none = 0; studs.forEach(s => m[s.id]?.c ? cnt[m[s.id].c]++ : none++);
+        b += `<div class="counters">${[...ATT_ORDER, 'O'].filter(c => cnt[c]).map(c => `<span class="badge ${c === 'P' || c === 'O' ? 'ok' : c === 'N' ? 'bad' : c === 'B' ? 'warn' : 'info'}">${ATT[c].l} ${ATT[c].t}: ${cnt[c]}</span>`).join('')}${none ? `<span class="badge gray">Не отмечено: ${none}</span>` : ''}</div>`;
         if (studs.length) b += `<div class="row-btns" style="margin-bottom:12px"><button class="btn btn-soft btn-sm" data-a="allPresent" data-id="${l.id}">${ic('check')} Остальные присутствуют</button>${Object.keys(m).length ? `<button class="btn btn-glass btn-sm" data-a="clearMarks" data-id="${l.id}">Сбросить</button>` : ''}</div>`;
         b += studs.length ? `<div class="form-group">${studs.map(s => {
           const c = m[s.id]?.c, n = m[s.id]?.n;
           return `<div class="mark-row">${avatar(s)}<button class="mr-name" data-a="openStudent" data-id="${s.id}"><b>${esc(s.last)}</b>${n ? `<small class="note">${esc(n)}</small>` : `<small>${esc(s.first)}${c ? ' · ' + ATT[c].t.toLowerCase() : ''}</small>`}</button>
-          <div class="marks">${['P', 'N', 'B'].map(k => `<button class="mk ${k} ${c === k ? 'on' : ''}" data-a="mark" data-l="${l.id}" data-s="${s.id}" data-c="${k}">${k === 'P' ? ic('check') : ATT[k].l}</button>`).join('')}<button class="mk more ${c === 'U' || c === 'O' || n ? 'on' : ''}" data-a="cell" data-l="${l.id}" data-s="${s.id}" data-cell="${l.id}|${s.id}">${c === 'U' || c === 'O' ? ATT[c].l : ic('dots')}</button></div></div>`;
+          <div class="marks">${['P', 'N', 'B'].map(k => `<button class="mk ${k} ${c === k ? 'on' : ''}" data-a="mark" data-l="${l.id}" data-s="${s.id}" data-c="${k}">${k === 'P' ? ic('check') : ATT[k].l}</button>`).join('')}<button class="mk more ${c === 'U' || c === 'O' || c === 'X' || n ? 'on' : ''}" data-a="cell" data-l="${l.id}" data-s="${s.id}" data-cell="${l.id}|${s.id}">${c === 'U' || c === 'O' || c === 'X' ? ATT[c].l : ic('dots')}</button></div></div>`;
         }).join('')}</div>` : empty('users', 'В группе нет учеников', '');
       } else {
         const given = S.hw.filter(h => h.lessonId === l.id);
@@ -961,6 +965,8 @@ const A = {
   // анализ
   aGroup(d) { ui.ag = d.v; refresh(); },
   aPeriod(d) { ui.ap = d.v; refresh(); },
+  aFrom(d, el) { if (el.value) { ui.af = el.value; refresh(); } },
+  aTo(d, el) { if (el.value) { ui.at = el.value; refresh(); } },
   aSort(d) { ui.asort = d.v; refresh(); },
   // конкурсы
   newContest() { openSheet({ type: 'contestEdit', draft: { title: '', date: today(), level: 'city', org: '', nom: '', parts: [] } }); },
@@ -1095,7 +1101,7 @@ function exportXlsx() {
     foot: { b: 1, sz: 10, border: C.line, h: 'center', fill: C.head2, color: C.mute }, footL: { b: 1, sz: 10, border: C.line, h: 'right', fill: C.head2, color: C.mute },
     leg: { sz: 10, color: C.mute }, legB: { b: 1, sz: 10, color: C.ink },
   };
-  const XL = { P: '+', O: 'оп', N: 'н', B: 'б', U: 'у' };
+  const XL = { P: '+', O: 'оп', N: 'н', B: 'б', U: 'у', X: '—' };
   const teacher = S.teacherFull || S.teacher || '';
   const sheets = [], summary = [];
   for (const gid of e.groups) {
@@ -1124,10 +1130,10 @@ function exportXlsx() {
     let gPr = 0, gMk = 0, gN = 0, gB = 0, gU = 0;
     studs.forEach((s, i) => {
       const r = [{ v: i + 1, s: st.num }, { v: fio(s) + (s.archived ? ' (отчисл.)' : ''), s: st.name }];
-      const cnt = { P: 0, O: 0, N: 0, B: 0, U: 0 }; let mk = 0;
+      const cnt = { P: 0, O: 0, N: 0, B: 0, U: 0, X: 0 }; let mk = 0;
       ls.forEach((l, k) => {
         const m = S.att[l.id]?.[s.id];
-        if (m?.c) { cnt[m.c]++; mk++; r[2 + k] = { v: XL[m.c], s: st[m.c] }; if (m.n) notes.push([l.date, fio(s), XL[m.c], m.n]); }
+        if (m?.c) { cnt[m.c]++; if (m.c !== 'X') mk++; r[2 + k] = { v: XL[m.c], s: st[m.c] }; if (m.n) notes.push([l.date, fio(s), XL[m.c], m.n]); }
         else r[2 + k] = { v: '', s: st.cell };
         if (m?.n && !m?.c) notes.push([l.date, fio(s), '', m.n]);
       });
@@ -1143,7 +1149,7 @@ function exportXlsx() {
     rows.push(fr);
     rows.push([]);
     rows.push([{ v: 'Обозначения:', s: st.legB }]);
-    rows.push([{ v: '«+» — присутствовал;  «н» — не был, неуважительная причина;  «б» — болел (уважительная);  «у» — другая уважительная причина;  «оп» — опоздал.', s: st.leg }]);
+    rows.push([{ v: '«+» — присутствовал;  «н» — не был, неуважительная причина;  «б» — болел (уважительная);  «у» — другая уважительная причина;  «оп» — опоздал;  «—» — обучение ещё не начато (не учитывается).', s: st.leg }]);
     rows.push([{ v: 'Под датой: «отр» — отработка, «доп» — дополнительное занятие, «пер» — перенесённое занятие. Отменённые занятия в таблицу не входят.', s: st.leg }]);
     const cancelled = lessonsOf(gid, yf, to, true).filter(l => !isLive(l));
     if (cancelled.length) rows.push([{ v: 'Отменены / перенесены: ' + cancelled.map(l => `${fmtNum(l.date).slice(0, 5)}${l.status === 'moved' && L(l.movedTo) ? '→' + fmtNum(L(l.movedTo).date).slice(0, 5) : ' (отм.)'}${l.reason ? ' — ' + l.reason : ''}`).join('; '), s: st.leg }]);

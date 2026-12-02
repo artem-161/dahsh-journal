@@ -1,5 +1,5 @@
-const CACHE = 'dahsh-journal-v3';
-const ASSETS = ['./', 'index.html', 'styles.css?v=3', 'xlsx.js?v=3', 'app.js?v=3', 'sync.js?v=3', 'firebase-config.js?v=3', 'manifest.webmanifest',
+const CACHE = 'dahsh-journal-v4';
+const ASSETS = ['./', 'index.html', 'styles.css?v=4', 'xlsx.js?v=4', 'app.js?v=4', 'sync.js?v=4', 'firebase-config.js?v=4', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
